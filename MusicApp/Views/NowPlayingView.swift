@@ -131,7 +131,9 @@ struct NowPlayingView: View {
                 .padding(.bottom, 24)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaPadding(.top, 8)
         }
+        .ignoresSafeArea()
         .foregroundColor(.white)
         .preferredColorScheme(.dark)
     }
