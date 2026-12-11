@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// 探索页（汽水风格）：搜索框 + 热搜词 + 排行榜
+/// 探索页：搜索框 + 热搜词 + 分类排行榜（中文为主）
 struct ExploreView: View {
     @EnvironmentObject var player: PlayerViewModel
     @State private var kw = ""
+    @State private var selectedCat = "热门"
     @FocusState private var searching: Bool
 
     var body: some View {
@@ -56,9 +57,18 @@ struct ExploreView: View {
                         Text("排行榜").font(.title2.bold())
                         Image(systemName: "chevron.right").foregroundColor(.pink)
                     }
-                    Text("热歌榜 · Audius 热门").font(.caption).foregroundColor(.secondary)
-                    ForEach(Array(player.charts.prefix(15).enumerated()), id: \.element.id) { idx, t in
-                        Button { player.play(t, from: player.charts) } label: {
+                    // 分类胶囊：中文为主
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            catChip("热门")
+                            ForEach(player.tags, id: \.self) { t in catChip(t) }
+                        }
+                    }
+                    let list = selectedCat == "热门" ? player.charts : player.tagTracks
+                    Text(selectedCat == "热门" ? "热歌榜 · 华语/抖音/民谣混合" : "\(selectedCat)榜")
+                        .font(.caption).foregroundColor(.secondary)
+                    ForEach(Array(list.prefix(15).enumerated()), id: \.element.id) { idx, t in
+                        Button { player.play(t, from: list) } label: {
                             HStack(spacing: 14) {
                                 Text("\(idx + 1)")
                                     .font(.title3.bold())
@@ -74,7 +84,7 @@ struct ExploreView: View {
                         }
                         .foregroundColor(.primary)
                     }
-                    if player.charts.isEmpty {
+                    if list.isEmpty {
                         Text("加载中…").foregroundColor(.secondary).frame(maxWidth: .infinity).padding()
                     }
                 }
@@ -82,6 +92,19 @@ struct ExploreView: View {
             .padding(.horizontal, 18)
             .padding(.top, 8)
             .padding(.bottom, 90)
+        }
+    }
+
+    private func catChip(_ label: String) -> some View {
+        Button {
+            selectedCat = label
+            if label != "热门" { Task { await player.loadTag(label) } }
+        } label: {
+            Text(label).font(.subheadline)
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(selectedCat == label ? Color.red : Color.gray.opacity(0.12))
+                .foregroundColor(selectedCat == label ? .white : .primary)
+                .clipShape(Capsule())
         }
     }
 }
