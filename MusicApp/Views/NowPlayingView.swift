@@ -159,9 +159,9 @@ struct NowPlayingView: View {
             .clipped()
     }
 
-    /// 旋转碟片 + 中央歌词：播放时碟片匀速旋转，当前歌词直接显示在碟片中央，点碟片可展开完整歌词
+    /// 旋转碟片 + 碟片下方歌词：播放时碟片匀速旋转，当前歌词固定显示在碟片正下方，点碟片可展开完整歌词
     private var coverPane: some View {
-        ZStack {
+        VStack(spacing: 20) {
             // 碟片本体（随播放旋转）
             ZStack {
                 Circle()
@@ -192,34 +192,39 @@ struct NowPlayingView: View {
             }
             .frame(width: coverSide, height: coverSide)
             .rotationEffect(.degrees(spin))
+            .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
+            .scaleEffect(player.isPlaying ? 1.0 : 0.92)
+            .animation(.spring(duration: 0.35), value: player.isPlaying)
+            .onReceive(spinTimer) { _ in
+                if player.isPlaying { spin = (spin + 0.36).truncatingRemainder(dividingBy: 360) }
+            }
+            .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { showLyrics.toggle() } }
 
-            // 中央歌词（不随碟片旋转）
-            if !player.lyricLines.isEmpty, player.lyricLines.indices.contains(player.currentLyricIndex) {
-                VStack(spacing: 6) {
+            // 歌词固定显示在碟片正下方（不遮挡封面、不随碟片旋转）
+            VStack(spacing: 6) {
+                if !player.lyricLines.isEmpty, player.lyricLines.indices.contains(player.currentLyricIndex) {
                     Text(player.lyricLines[player.currentLyricIndex].text)
-                        .font(.headline.bold())
+                        .font(.title3.bold())
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                     if player.lyricLines.indices.contains(player.currentLyricIndex + 1) {
                         Text(player.lyricLines[player.currentLyricIndex + 1].text)
                             .font(.subheadline)
-                            .foregroundColor(.white.opacity(0.55))
+                            .foregroundColor(.white.opacity(0.5))
+                            .multilineTextAlignment(.center)
                             .lineLimit(1)
                     }
+                } else {
+                    Text("歌词加载中…")
+                        .font(.subheadline)
+                        .foregroundColor(.white.opacity(0.4))
                 }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
-                .frame(maxWidth: coverSide * 0.72)
-                .animation(.easeInOut(duration: 0.2), value: player.currentLyricIndex)
             }
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .padding(.horizontal, 28)
+            .animation(.easeInOut(duration: 0.2), value: player.currentLyricIndex)
+            .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { showLyrics.toggle() } }
         }
-        .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
-        .scaleEffect(player.isPlaying ? 1.0 : 0.92)
-        .animation(.spring(duration: 0.35), value: player.isPlaying)
-        .onReceive(spinTimer) { _ in
-            if player.isPlaying { spin = (spin + 0.36).truncatingRemainder(dividingBy: 360) }
-        }
-        .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { showLyrics.toggle() } }
     }
 
     private var lyricsPane: some View {
