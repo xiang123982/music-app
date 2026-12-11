@@ -1,10 +1,12 @@
 import Foundation
 import SwiftUI
 import AVFoundation
+import UIKit
 
 @MainActor
 final class PlayerViewModel: ObservableObject {
     let engine = AudioEngine()
+    let library = LocalLibrary.shared
 
     @Published var queue: [Track] = []
     @Published var current: Track?
@@ -12,22 +14,35 @@ final class PlayerViewModel: ObservableObject {
     @Published var isPlaying = false
     @Published var searchResults: [Track] = []
     @Published var charts: [Track] = []
+    @Published var tagTracks: [Track] = []
     @Published var favorites: [Track] = []
     @Published var darkMode = false
     @Published var volume: Float = 80
     @Published var lyricLines: [LyricLine] = []
     @Published var currentLyricIndex = 0
     @Published var localTracks: [Track] = []
+    @Published var customSources: [CustomSource] = []
     @Published var isLoading = false
+    @Published var downloadingIDs = Set<String>()
 
     private var favIDs = Set<String>()
     private let favKey = "favIDs"
+    private var downloadedIDs = Set<String>()
+
+    let tags = ["电子", "摇滚", "爵士", "放松", "流行", "古典"]
+    let tagMap: [String: String] = ["电子": "electronic", "摇滚": "rock", "爵士": "jazz",
+                                     "放松": "chill", "流行": "pop", "古典": "classical"]
 
     init() {
         if let ids = UserDefaults.standard.array(forKey: favKey) as? [String] {
             favIDs = Set(ids)
         }
+        if let dids = UserDefaults.standard.array(forKey: "dlIDs") as? [String] {
+            downloadedIDs = Set(dids)
+        }
         darkMode = UserDefaults.standard.bool(forKey: "darkMode")
+        customSources = library.loadSources()
+        rebuildLocal()
         engine.onTick = { [weak self] t in
             guard let self else { return }
             self.position = t
@@ -102,12 +117,89 @@ final class PlayerViewModel: ObservableObject {
         do { charts = try await JamendoSource.charts() } catch { charts = [] }
     }
 
-    // MARK: - 本地导入
-    func addLocalTrack(_ url: URL, title: String, artist: String, duration: Int) {
-        let t = Track(id: "local-\(url.lastPathComponent)", title: title, artist: artist,
-                      album: "本地", duration: duration, streamURL: url,
-                      artworkURL: nil, lyrics: [], isLocal: true)
-        localTracks.append(t)
+    func loadTag(_ label: String) async {
+        guard let t = tagMap[label] else { return }
+        isLoading = true
+        defer { isLoading = false }
+        do { tagTracks = try await JamendoSource.byTag(t) } catch { tagTracks = [] }
+    }
+
+    // MARK: - 自定义音源 / 本地
+    private func rebuildLocal() {
+        localTracks = customSources.map { s in
+            Track(id: s.id, title: s.title, artist: s.artist, album: "自定义",
+                  duration: s.isFile ? library.duration(of: s.url) : 0,
+                  streamURL: s.url, artworkURL: nil, lyrics: [], isLocal: true)
+        }
+    }
+
+    func addImportedFile(_ src: URL, title: String, artist: String) {
+        guard let local = try? library.copyImportedFile(from: src) else { return }
+        let s = CustomSource(id: "local-\(local.lastPathComponent)", title: title,
+                             artist: artist, url: local, isFile: true, addedAt: Date())
+        customSources.insert(s, at: 0)
+        persist()
+    }
+
+    func addLinkSource(title: String, artist: String, url: URL) {
+        let s = CustomSource(id: "custom-\(url.absoluteString)", title: title,
+                             artist: artist, url: url, isFile: false, addedAt: Date())
+        guard !customSources.contains(where: { $0.url == url }) else { return }
+        customSources.insert(s, at: 0)
+        persist()
+    }
+
+    func removeSource(_ s: CustomSource) {
+        if s.isFile { try? FileManager.default.removeItem(at: s.url) }
+        customSources.removeAll { $0.id == s.id }
+        persist()
+    }
+
+    private func persist() {
+        library.saveSources(customSources)
+        rebuildLocal()
+    }
+
+    /// 导出全部自定义音源到剪贴板
+    func exportSourcesToClipboard() {
+        let text = customSources.map { $0.exportLine() }.joined(separator: "\n")
+        UIPasteboard.general.string = text
+    }
+
+    /// 从剪贴板导入音源（每行：标题｜艺术家｜URL）
+    @discardableResult
+    func importSourcesFromClipboard() -> Int {
+        guard let text = UIPasteboard.general.string else { return 0 }
+        var added = 0
+        for line in text.split(separator: "\n").map(String.init) {
+            guard let s = CustomSource.parseLine(line) else { continue }
+            if !customSources.contains(where: { $0.url == s.url }) {
+                customSources.insert(s, at: 0); added += 1
+            }
+        }
+        if added > 0 { persist() }
+        return added
+    }
+
+    // MARK: - 在线曲目下载到本地
+    func isDownloaded(_ t: Track) -> Bool { downloadedIDs.contains(t.id) }
+
+    func download(_ t: Track) async {
+        guard let remote = t.streamURL, !isDownloaded(t) else { return }
+        downloadingIDs.insert(t.id)
+        defer { downloadingIDs.remove(t.id) }
+        do {
+            let local = try await library.downloadOnline(t)
+            let s = CustomSource(id: "dl-\(t.id)", title: t.title, artist: t.artist,
+                                 url: local, isFile: true, addedAt: Date())
+            if !customSources.contains(where: { $0.id == s.id }) {
+                customSources.insert(s, at: 0)
+            }
+            downloadedIDs.insert(t.id)
+            UserDefaults.standard.set(Array(downloadedIDs), forKey: "dlIDs")
+            persist()
+        } catch {
+        }
     }
 
     private func updateLyricIndex(at t: TimeInterval) {
