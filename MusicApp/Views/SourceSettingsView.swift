@@ -114,6 +114,7 @@ struct SourceSettingsView: View {
             }
         }
         .fileImporter(isPresented: $showJSPicker,
+                      allowedContentTypes: [.item],
                       allowsMultipleSelection: false) { result in
             switch result {
             case .success(let urls):
