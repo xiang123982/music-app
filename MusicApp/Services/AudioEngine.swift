@@ -20,7 +20,7 @@ final class AudioEngine {
         // 监听播放失败
         NotificationCenter.default.addObserver(
             self, selector: #selector(itemFailed(_:)),
-            name: AVPlayerItemFailedToPlayToEndTime, object: item)
+            name: AVPlayerItemFailedToPlayToEndTimeNotification, object: item)
         player.replaceCurrentItem(with: item)
         player.play()
         attachObserver()
