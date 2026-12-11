@@ -15,6 +15,16 @@ struct SourceSettingsView: View {
     var body: some View {
         Form {
             Section {
+                Button {
+                    Task {
+                        let n = await player.importMusicLibrary()
+                        if n < 0 { toast = "请在系统弹窗中允许访问媒体资料库" }
+                        else { toast = "已导入音乐库 \(n) 首（DRM 曲目除外）" }
+                        showToast = true
+                    }
+                } label: {
+                    Label("从系统音乐库导入", systemImage: "music.note.house").foregroundColor(.pink)
+                }
                 Button { showPicker = true } label: {
                     Label("从文件导入", systemImage: "doc.badge.plus").foregroundColor(.pink)
                 }
