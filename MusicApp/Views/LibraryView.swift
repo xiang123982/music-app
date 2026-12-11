@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 音乐库页（汽水风格）：个人信息 + 收藏/本地/网盘 + 设置入口
+/// 音乐库页：个人信息 + 收藏/本地/云盘 + 设置入口
 struct LibraryView: View {
     @EnvironmentObject var player: PlayerViewModel
 
@@ -23,16 +23,16 @@ struct LibraryView: View {
                         .frame(width: 72, height: 72)
                         .overlay(Image(systemName: "person.fill").font(.largeTitle).foregroundColor(.white))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("汽水音乐").font(.subheadline).foregroundColor(.secondary)
+                        Text("音乐盒").font(.subheadline).foregroundColor(.secondary)
                         Text("我的音乐库").font(.title2.bold())
                     }
                     Spacer()
                 }
 
-                // 快捷入口
+                // 快捷入口（云盘=WebDAV 网盘，合并为一个）
                 HStack(spacing: 30) {
-                    quickIcon("cloud", "云盘") { }
-                    NavigationLink { WebDAVView() } label: { quickLabel("link", "网盘") }
+                    NavigationLink { WebDAVView() } label: { quickLabel("cloud", "云盘") }
+                        .foregroundColor(.primary)
                     quickIcon("clock", "最近") { }
                     quickIcon("arrow.down", "下载") { }
                 }
