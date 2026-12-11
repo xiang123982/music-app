@@ -6,7 +6,9 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showLyrics = false
 
-    private var coverSide: CGFloat { UIScreen.main.bounds.width - 72 }
+    private var coverSide: CGFloat {
+        min(UIScreen.main.bounds.width - 72, UIScreen.main.bounds.height * 0.42)
+    }
 
     private var hasArtwork: Bool {
         guard let t = player.current else { return false }
@@ -22,7 +24,7 @@ struct NowPlayingView: View {
                     .padding(.top, 10)
                     .onTapGesture { dismiss() }
 
-                Spacer(minLength: 12)
+                Spacer()
 
                 if showLyrics {
                     lyricsPane
@@ -30,7 +32,7 @@ struct NowPlayingView: View {
                     coverPane
                 }
 
-                Spacer(minLength: 12)
+                Spacer()
 
                 // 标题 + 收藏
                 HStack(alignment: .center) {
@@ -131,9 +133,11 @@ struct NowPlayingView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 24)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .foregroundColor(.white)
+        .ignoresSafeArea()
+        .presentationBackground(.clear)
         .preferredColorScheme(.dark)
     }
 
@@ -151,6 +155,7 @@ struct NowPlayingView: View {
                 }
             }
             .overlay(Color.black.opacity(0.3))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea()
             .clipped()
     }
