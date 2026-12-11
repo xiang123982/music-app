@@ -29,10 +29,8 @@ struct ChartsView: View {
                             HStack(spacing: 14) {
                                 Text("\(idx + 1)").font(.title2.bold())
                                     .foregroundStyle(.secondary).frame(width: 32)
-                                AsyncImage(url: t.artworkURL) { img in
-                                    img.resizable().scaledToFill()
-                                } placeholder: { Color.gray.opacity(0.3) }
-                                .frame(width: 52, height: 52).cornerRadius(8).clipped()
+                                ArtworkView(track: t, corner: 8)
+                                    .frame(width: 52, height: 52)
                                 VStack(alignment: .leading) {
                                     Text(t.title).font(.headline).lineLimit(1)
                                     Text(t.artist).font(.subheadline).foregroundColor(.secondary).lineLimit(1)
