@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import AVFoundation
 import UIKit
+import MediaPlayer
 
 @MainActor
 final class PlayerViewModel: ObservableObject {
@@ -57,12 +58,57 @@ final class PlayerViewModel: ObservableObject {
             guard let self else { return }
             self.position = t
             self.updateLyricIndex(at: t)
+            self.updateNowPlayingElapsed(t)
             let dur = self.engine.duration
             if dur > 0, t >= dur - 0.5 {
                 self.playNext()
             }
         }
+        setupRemoteCommands()
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        try? AVAudioSession.sharedInstance().setActive(true)
         Task { await loadCharts() }
+    }
+
+    // MARK: - 锁屏 / CarPlay 正在播放
+    private func setupRemoteCommands() {
+        let cc = MPRemoteCommandCenter.shared()
+        cc.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.togglePlay() }; return .success
+        }
+        cc.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.togglePlay() }; return .success
+        }
+        cc.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.playNext() }; return .success
+        }
+        cc.previousTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.playPrev() }; return .success
+        }
+        cc.changePlaybackPositionCommand.addTarget { [weak self] ev in
+            guard let e = ev as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            Task { @MainActor in self?.seek(to: e.positionTime) }; return .success
+        }
+    }
+
+    private func updateNowPlaying(track: Track) {
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: track.title,
+            MPMediaItemPropertyArtist: track.artist,
+            MPMediaItemPropertyAlbumTitle: track.album,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: 0,
+            MPNowPlayingInfoPropertyPlaybackRate: 1.0
+        ]
+        let dur = track.duration > 0 ? track.duration : Int(engine.duration)
+        if dur > 0 { info[MPMediaItemPropertyPlaybackDuration] = dur }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    private func updateNowPlayingElapsed(_ t: TimeInterval) {
+        guard var info = MPNowPlayingInfoCenter.default().nowPlayingInfo else { return }
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = t
+        info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
     // MARK: - 播放控制
@@ -75,6 +121,7 @@ final class PlayerViewModel: ObservableObject {
         engine.play(url)
         isPlaying = true
         engine.setVolume(volume)
+        updateNowPlaying(track: track)
         // 歌词自动在线匹配（本地/无词曲目）
         if track.lyrics.isEmpty {
             let tid = track.id
@@ -95,6 +142,7 @@ final class PlayerViewModel: ObservableObject {
         guard current != nil else { return }
         isPlaying ? engine.pause() : engine.resume()
         isPlaying.toggle()
+        updateNowPlayingElapsed(position)
     }
 
     func playNext() {
