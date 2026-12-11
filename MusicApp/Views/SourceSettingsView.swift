@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct SourceSettingsView: View {
     @EnvironmentObject var player: PlayerViewModel
     @State private var showPicker = false
+    @State private var showJSPicker = false
     @State private var showLink = false
     @State private var linkTitle = ""
     @State private var linkArtist = ""
@@ -31,6 +32,13 @@ struct SourceSettingsView: View {
                 Button { showPicker = true } label: {
                     Label("从文件导入", systemImage: "doc.badge.plus").foregroundColor(.pink)
                 }
+                Button { showJSPicker = true } label: {
+                    VStack(alignment: .leading) {
+                        Label("导入 JS 音源（内置引擎）", systemImage: "curlybraces").foregroundColor(.pink)
+                        Text(JSSourceEngine.shared.scriptName ?? "未加载脚本")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                }
                 Button { showLink = true } label: {
                     Label("从链接导入", systemImage: "link.badge.plus").foregroundColor(.pink)
                 }
@@ -51,7 +59,7 @@ struct SourceSettingsView: View {
             } header: {
                 Text("自定义音源")
             } footer: {
-                Text("仅支持你自己的本地音频文件或公开可直链访问的音频地址。脚本类音源及第三方平台登录不在支持范围。")
+                Text("本地音频文件、公开直链，或通过内置 JS 引擎加载 .js 音源脚本；第三方平台登录不在支持范围。")
                     .font(.caption)
             }
 
@@ -95,6 +103,27 @@ struct SourceSettingsView: View {
                                            artist: "本地文件")
                 }
                 toast = "已导入 \(urls.count) 个文件"
+                showToast = true
+            case .failure: break
+            }
+        }
+        .fileImporter(isPresented: $showJSPicker, allowedContentTypes: [.javaScript, .text],
+                      allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                guard let u = urls.first else { break }
+                let ok = u.startAccessingSecurityScopedResource()
+                defer { if ok { u.stopAccessingSecurityScopedResource() } }
+                do {
+                    let text = try String(contentsOf: u, encoding: .utf8)
+                    if let err = JSSourceEngine.shared.load(script: text, name: u.deletingPathExtension().lastPathComponent) {
+                        toast = "脚本加载失败：\(err)"
+                    } else {
+                        toast = "JS 音源已加载：\(u.deletingPathExtension().lastPathComponent)"
+                    }
+                } catch {
+                    toast = "无法读取脚本文件"
+                }
                 showToast = true
             case .failure: break
             }
