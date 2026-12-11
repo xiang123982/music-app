@@ -7,14 +7,26 @@ enum LyricsService {
 
     /// 按歌名+歌手匹配，返回带时间轴歌词；无结果返回空
     static func match(title: String, artist: String, duration: Int) async -> [LyricLine] {
-        let key = "\(title)|\(artist)"
+        // 占位歌手（本地导入等）只按歌名搜；文件名形如“歌手 - 歌名”时拆开
+        var realTitle = title.trimmingCharacters(in: .whitespaces)
+        var realArtist = artist
+        let generic: Set<String> = ["本地文件", "自定义", "网盘", "未知歌手", "Audius 艺人", ""]
+        if generic.contains(artist) {
+            if let r = title.range(of: " - ") {
+                realArtist = String(title[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
+                realTitle = String(title[r.upperBound...]).trimmingCharacters(in: .whitespaces)
+            } else {
+                realArtist = ""
+            }
+        }
+        let key = "\(realTitle)|\(realArtist)"
         if let hit = cache[key] { return hit }
 
-        // 先精确 get，失败再模糊 search
         var lrc: String? = nil
-        let t = title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let a = artist.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        if let url = URL(string: "\(base)/get?track_name=\(t)&artist_name=\(a)&duration=\(duration)") {
+        let t = realTitle.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let a = realArtist.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        if !realArtist.isEmpty,
+           let url = URL(string: "\(base)/get?track_name=\(t)&artist_name=\(a)&duration=\(duration)") {
             struct GetResp: Decodable { let syncedLyrics: String?; let plainLyrics: String? }
             if let (data, resp) = try? await URLSession.shared.data(from: url),
                let http = resp as? HTTPURLResponse, http.statusCode == 200,
@@ -22,12 +34,15 @@ enum LyricsService {
                 lrc = r.syncedLyrics ?? r.plainLyrics
             }
         }
-        if lrc == nil, let url = URL(string: "\(base)/search?track_name=\(t)&artist_name=\(a)") {
-            struct SearchItem: Decodable { let syncedLyrics: String?; let plainLyrics: String? }
-            if let (data, resp) = try? await URLSession.shared.data(from: url),
-               let http = resp as? HTTPURLResponse, http.statusCode == 200,
-               let arr = try? JSONDecoder().decode([SearchItem].self, from: data) {
-                lrc = arr.first(where: { $0.syncedLyrics != nil })?.syncedLyrics ?? arr.first?.plainLyrics
+        if lrc == nil {
+            let q = realArtist.isEmpty ? "track_name=\(t)" : "track_name=\(t)&artist_name=\(a)"
+            if let url = URL(string: "\(base)/search?\(q)") {
+                struct SearchItem: Decodable { let syncedLyrics: String?; let plainLyrics: String? }
+                if let (data, resp) = try? await URLSession.shared.data(from: url),
+                   let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                   let arr = try? JSONDecoder().decode([SearchItem].self, from: data) {
+                    lrc = arr.first(where: { $0.syncedLyrics != nil })?.syncedLyrics ?? arr.first?.plainLyrics
+                }
             }
         }
         guard let text = lrc, !text.isEmpty else { cache[key] = []; return [] }
