@@ -6,12 +6,36 @@ final class AudioEngine {
     private var timeObserver: Any?
 
     var onTick: ((TimeInterval) -> Void)?
+    /// 播放出错（网络中断/流失效）回调一次，便于上层重试
+    var onFailure: (() -> Void)?
+    private var failedURL: URL?
 
     func play(_ url: URL) {
+        // 缓冲优化：等待足够数据再播放，减少卡顿
+        player.automaticallyWaitsToMinimizeStalling = true
+        player.currentItem?.cancelPendingSeeks()
         let item = AVPlayerItem(url: url)
+        item.preferredForwardBufferDuration = 12
+        failedURL = url
+        // 监听播放失败
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(itemFailed(_:)),
+            name: AVPlayerItemFailedToPlayToEndTime, object: item)
         player.replaceCurrentItem(with: item)
         player.play()
         attachObserver()
+    }
+
+    @objc private func itemFailed(_ n: Notification) {
+        onFailure?()
+    }
+
+    func retry() {
+        guard let url = failedURL else { return }
+        let item = AVPlayerItem(url: url)
+        item.preferredForwardBufferDuration = 12
+        player.replaceCurrentItem(with: item)
+        player.play()
     }
 
     func pause() { player.pause() }
