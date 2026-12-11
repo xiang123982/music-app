@@ -41,6 +41,9 @@ final class PlayerViewModel: ObservableObject {
     struct Playlist: Identifiable { let id = UUID(); let name: String; let tracks: [Track] }
     @Published var playlists: [Playlist] = []
 
+    /// 音质：false=标准（流媒体转码，省流量）true=原音（原始文件，仅部分曲目支持）
+    @Published var qualityOriginal: Bool = UserDefaults.standard.bool(forKey: "qualityOriginal")
+
     init() {
         if let ids = UserDefaults.standard.array(forKey: favKey) as? [String] {
             favIDs = Set(ids)
@@ -119,12 +122,29 @@ final class PlayerViewModel: ObservableObject {
     }
 
     // MARK: - 播放控制
+    /// 按音质偏好取播放地址：原音优先原始文件，不支持时自动回落标准流
+    private func preferredURL(for track: Track) -> URL? {
+        if qualityOriginal, let o = track.originalURL { return o }
+        return track.streamURL
+    }
+
+    /// 切换音质；在线曲目立即按新音质续播（保持进度）
+    func setQuality(original: Bool) {
+        qualityOriginal = original
+        UserDefaults.standard.set(original, forKey: "qualityOriginal")
+        if let t = current, !t.isLocal, t.originalURL != nil {
+            let pos = position
+            play(t)
+            seek(to: pos)
+        }
+    }
+
     func play(_ track: Track, from list: [Track]? = nil) {
         if let list = list { queue = list } else if !queue.contains(track) { queue = [track] }
         current = track
         lyricLines = track.lyrics
         currentLyricIndex = 0
-        guard let url = track.streamURL else { return }
+        guard let url = preferredURL(for: track) else { return }
         engine.play(url)
         isPlaying = true
         engine.setVolume(volume)
