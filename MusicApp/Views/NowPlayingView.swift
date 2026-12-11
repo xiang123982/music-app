@@ -115,10 +115,13 @@ struct NowPlayingView: View {
                 .padding(.horizontal, 28)
                 .padding(.top, 10)
 
-                // 底部工具
+                // 底部工具：音质 / 歌词 / 收起
                 HStack(spacing: 60) {
-                    Button { } label: {
-                        Image(systemName: "airplayaudio").font(.title3)
+                    Button { player.setQuality(original: !player.qualityOriginal) } label: {
+                        Text(player.qualityOriginal ? "原音" : "标准")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .overlay(Capsule().stroke(Color.white.opacity(0.6), lineWidth: 1))
                     }
                     Button { withAnimation(.easeInOut(duration: 0.2)) { showLyrics.toggle() } } label: {
                         Image(systemName: showLyrics ? "music.note" : "quote.bubble")
