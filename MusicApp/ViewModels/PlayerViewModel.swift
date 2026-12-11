@@ -22,6 +22,7 @@ final class PlayerViewModel: ObservableObject {
     @Published var currentLyricIndex = 0
     @Published var localTracks: [Track] = []
     @Published var customSources: [CustomSource] = []
+    @Published var musicLibTracks: [Track] = []
     @Published var isLoading = false
     @Published var downloadingIDs = Set<String>()
 
@@ -42,6 +43,15 @@ final class PlayerViewModel: ObservableObject {
         }
         darkMode = UserDefaults.standard.bool(forKey: "darkMode")
         customSources = library.loadSources()
+        // 扫描沙盒里直接放入的音频（爱思“应用文件”等方式）
+        let known = Set(customSources.map { $0.url })
+        for u in library.scanSandboxAudio(existingURLs: known) {
+            let s = CustomSource(id: "local-\(u.lastPathComponent)",
+                                 title: u.deletingPathExtension().lastPathComponent,
+                                 artist: "本地文件", url: u, isFile: true, addedAt: Date())
+            customSources.append(s)
+        }
+        library.saveSources(customSources)
         rebuildLocal()
         engine.onTick = { [weak self] t in
             guard let self else { return }
@@ -108,20 +118,20 @@ final class PlayerViewModel: ObservableObject {
         guard !kw.isEmpty else { searchResults = []; return }
         isLoading = true
         defer { isLoading = false }
-        do { searchResults = try await JamendoSource.search(kw) } catch { searchResults = [] }
+        do { searchResults = try await AudiusSource.search(kw) } catch { searchResults = [] }
     }
 
     func loadCharts() async {
         isLoading = true
         defer { isLoading = false }
-        do { charts = try await JamendoSource.charts() } catch { charts = [] }
+        do { charts = try await AudiusSource.trending() } catch { charts = [] }
     }
 
     func loadTag(_ label: String) async {
         guard let t = tagMap[label] else { return }
         isLoading = true
         defer { isLoading = false }
-        do { tagTracks = try await JamendoSource.byTag(t) } catch { tagTracks = [] }
+        do { tagTracks = try await AudiusSource.byQuery(t) } catch { tagTracks = [] }
     }
 
     // MARK: - 自定义音源 / 本地
@@ -130,7 +140,17 @@ final class PlayerViewModel: ObservableObject {
             Track(id: s.id, title: s.title, artist: s.artist, album: "自定义",
                   duration: s.isFile ? library.duration(of: s.url) : 0,
                   streamURL: s.url, artworkURL: nil, lyrics: [], isLocal: true)
-        }
+        } + musicLibTracks
+    }
+
+    /// 从系统音乐资料库导入（爱思/iTunes 同步的歌）
+    @discardableResult
+    func importMusicLibrary() async -> Int {
+        let ok = await MusicLibrarySource.requestAuth()
+        guard ok else { return -1 }
+        musicLibTracks = MusicLibrarySource.songs()
+        rebuildLocal()
+        return musicLibTracks.count
     }
 
     func addImportedFile(_ src: URL, title: String, artist: String) {
