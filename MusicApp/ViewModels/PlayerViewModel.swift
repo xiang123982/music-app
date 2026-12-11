@@ -122,10 +122,9 @@ final class PlayerViewModel: ObservableObject {
     }
 
     // MARK: - 播放控制
-    /// 按音质偏好取播放地址：原音优先原始文件，不支持时自动回落标准流
+    /// 播放地址：统一使用标准流媒体
     private func preferredURL(for track: Track) -> URL? {
-        if qualityOriginal, let o = track.originalURL { return o }
-        return track.streamURL
+        track.streamURL
     }
 
     /// 切换音质；在线曲目立即按新音质续播（保持进度）
