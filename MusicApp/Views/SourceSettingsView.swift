@@ -113,7 +113,9 @@ struct SourceSettingsView: View {
             case .failure: break
             }
         }
-        .fileImporter(isPresented: $showJSPicker, allowedContentTypes: [.item],
+        .fileImporter(isPresented: $showJSPicker,
+                      allowedContentTypes: [UTType(filenameExtension: "js") ?? .sourceCode,
+                                            .sourceCode, .text, .plainText, .json, .data, .item],
                       allowsMultipleSelection: false) { result in
             switch result {
             case .success(let urls):
