@@ -31,7 +31,7 @@ struct MeView: View {
                 }
                 Section("关于") {
                     LabeledContent("版本", value: "1.0.0")
-                    Text("在线音源来自 Jamendo 免费曲库；自定义音源支持本地文件与公开直链。")
+                    Text("在线音源来自 Audius 公开曲库；支持系统音乐库、本地文件与公开直链导入。")
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
