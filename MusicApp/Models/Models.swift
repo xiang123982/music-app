@@ -12,6 +12,8 @@ struct Track: Identifiable, Codable, Hashable {
     var originalURL: URL? = nil    // 原始音质文件地址（部分在线曲目支持）
     var lyrics: [LyricLine]
     var isLocal: Bool
+    var jsSource: String? = nil    // JS 音源标识（lx 脚本提供）
+    var jsMetaJSON: String? = nil  // JS 音源歌曲元数据（取直链时回传脚本）
 
     static func == (lhs: Track, rhs: Track) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
