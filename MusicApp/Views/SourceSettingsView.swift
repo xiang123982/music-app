@@ -124,7 +124,10 @@ struct SourceSettingsView: View {
                     if let err = JSSourceEngine.shared.load(script: text, name: u.deletingPathExtension().lastPathComponent) {
                         toast = "脚本加载失败：\(err)"
                     } else {
-                        toast = "JS 音源已加载：\(u.deletingPathExtension().lastPathComponent)"
+                        let srcs = JSSourceEngine.shared.declaredSources.map { $0.key }.joined(separator: "/")
+                        toast = JSSourceEngine.shared.hasSearch
+                            ? "已加载（含搜索）：\(srcs)"
+                            : "已加载：\(srcs.isEmpty ? "无音源声明" : srcs)（仅取链，无搜索）"
                     }
                 } catch {
                     toast = "无法读取脚本文件"
@@ -151,7 +154,10 @@ struct SourceSettingsView: View {
                                 } else if let err = JSSourceEngine.shared.load(script: jsText, name: "粘贴脚本") {
                                     toast = "脚本加载失败：\(err)"
                                 } else {
-                                    toast = "JS 音源已加载：粘贴脚本"
+                                    let srcs = JSSourceEngine.shared.declaredSources.map { $0.key }.joined(separator: "/")
+                                    toast = JSSourceEngine.shared.hasSearch
+                                        ? "已加载（含搜索）：\(srcs)"
+                                        : "已加载：\(srcs.isEmpty ? "无音源声明" : srcs)（仅取链，无搜索）"
                                 }
                                 showToast = true
                                 showJSPaste = false
