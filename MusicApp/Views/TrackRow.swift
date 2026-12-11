@@ -23,19 +23,32 @@ struct TrackRow: View {
                     Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
                 } else {
                     Button { Task { await player.download(track) } } label: {
-                        Image(systemName: "arrow.down.circle").foregroundColor(.blue)
+                        Image(systemName: "arrow.down.circle")
+                            .foregroundColor(.blue)
+                            .frame(width: 44, height: 44)
                     }
+                    .buttonStyle(.plain)
                 }
             }
 
+            // 收藏：独立按钮，不会触发播放
             Button { player.toggleFav(track) } label: {
                 Image(systemName: player.isFav(track) ? "heart.fill" : "heart")
                     .foregroundColor(player.isFav(track) ? .pink : .gray)
+                    .frame(width: 44, height: 44)
             }
+            .buttonStyle(.plain)
+
+            // 播放：独立按钮
             Button(action: onPlay) {
                 Image(systemName: "play.circle.fill").font(.title2)
+                    .frame(width: 44, height: 44)
             }
+            .buttonStyle(.plain)
         }
         .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        // 点空白行体播放；按钮区域由按钮自身响应，不会误触爱心
+        .onTapGesture { onPlay() }
     }
 }
