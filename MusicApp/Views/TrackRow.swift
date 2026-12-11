@@ -7,14 +7,8 @@ struct TrackRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: track.artworkURL) { img in
-                img.resizable().scaledToFill()
-            } placeholder: {
-                Color.gray.opacity(0.3)
-            }
-            .frame(width: 48, height: 48)
-            .cornerRadius(8)
-            .clipped()
+            ArtworkView(track: track, corner: 8)
+                .frame(width: 48, height: 48)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title).lineLimit(1).font(.body)
