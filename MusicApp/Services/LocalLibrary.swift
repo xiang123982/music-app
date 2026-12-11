@@ -22,7 +22,6 @@ final class LocalLibrary {
     func loadSources() -> [CustomSource] {
         guard let data = UserDefaults.standard.data(forKey: sourcesKey),
               let arr = try? JSONDecoder().decode([CustomSource].self, from: data) else { return [] }
-        // 本地文件型条目：文件已被删除则丢弃
         return arr.filter { !$0.isFile || fm.fileExists(atPath: $0.url.path) }
     }
 
@@ -41,13 +40,29 @@ final class LocalLibrary {
         return target
     }
 
+    /// 扫描沙盒文档目录（含爱思/文件共享直接放入的音频），返回尚未登记的本地文件
+    func scanSandboxAudio(existingURLs: Set<URL>) -> [URL] {
+        let audioExts: Set<String> = ["mp3", "m4a", "aac", "wav", "flac", "aiff", "m4b"]
+        var found: [URL] = []
+        let dirs = [docs, importedDir, downloadsDir]
+        for dir in dirs {
+            guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil,
+                                                          options: [.skipsHiddenFiles]) else { continue }
+            for u in items where audioExts.contains(u.pathExtension.lowercased()) {
+                if !existingURLs.contains(u) { found.append(u) }
+            }
+        }
+        return found
+    }
+
     // MARK: - 下载在线曲目到本地
     func downloadOnline(_ track: Track) async throws -> URL {
         guard let remote = track.streamURL else { throw NSError(domain: "LocalLibrary", code: 1) }
         let (tmp, _) = try await URLSession.shared.download(from: remote)
         let ext = remote.pathExtension.isEmpty ? "mp3" : remote.pathExtension
-        let safe = track.title.components(separatedBy: .alphanumerics).joined().isEmpty ? "track" : track.title
-        let target = downloadsDir.appendingPathComponent("\(safe)-\(UUID().uuidString.prefix(6)).\(ext)")
+        let safe = track.title.components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
+        let base = safe.isEmpty ? "track" : String(safe.prefix(30))
+        let target = downloadsDir.appendingPathComponent("\(base)-\(UUID().uuidString.prefix(6)).\(ext)")
         try fm.moveItem(at: tmp, to: target)
         return target
     }
