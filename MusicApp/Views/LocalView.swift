@@ -1,10 +1,7 @@
 import SwiftUI
-import UniformTypeIdentifiers
-import AVFoundation
 
 struct LocalView: View {
     @EnvironmentObject var player: PlayerViewModel
-    @State private var showPicker = false
 
     var body: some View {
         NavigationStack {
@@ -14,33 +11,15 @@ struct LocalView: View {
                 }
                 if player.localTracks.isEmpty {
                     ContentUnavailableView("暂无本地音乐", systemImage: "folder",
-                                           description: Text("点击右上角从“文件”导入 mp3 / m4a"))
+                                           description: Text("在「我的 → 自定义音源」里从文件或链接添加，也可把在线歌曲点下载离线收听。"))
                 }
             }
-            .navigationTitle("本地音乐")
+            .navigationTitle("本地")
             .toolbar {
-                Button { showPicker = true } label: { Image(systemName: "plus") }
-            }
-            .fileImporter(isPresented: $showPicker, allowedContentTypes: [.audio],
-                          allowsMultipleSelection: true) { result in
-                switch result {
-                case .success(let urls):
-                    for u in urls {
-                        let ok = u.startAccessingSecurityScopedResource()
-                        defer { if ok { u.stopAccessingSecurityScopedResource() } }
-                        let dur = AVDuration(for: u)
-                        player.addLocalTrack(u, title: u.deletingPathExtension().lastPathComponent,
-                                             artist: "本地文件", duration: Int(dur ?? 0))
-                    }
-                case .failure: break
+                NavigationLink { SourceSettingsView() } label: {
+                    Image(systemName: "plus")
                 }
             }
         }
     }
-}
-
-private func AVDuration(for url: URL) -> TimeInterval? {
-    let asset = AVURLAsset(url: url)
-    let d = asset.duration
-    return d.isIndefinite ? nil : CMTimeGetSeconds(d)
 }
