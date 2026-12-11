@@ -26,15 +26,20 @@ final class PlayerViewModel: ObservableObject {
     @Published var musicLibTracks: [Track] = []
     @Published var isLoading = false
     @Published var downloadingIDs = Set<String>()
+    @Published var isShuffle = false
+    @Published var repeatOne = false
 
     private var favIDs = Set<String>()
     private let favKey = "favIDs"
     private var downloadedIDs = Set<String>()
 
-    let tags = ["华语", "粤语", "国风", "电子", "摇滚", "爵士", "放松", "流行", "古典"]
-    let tagMap: [String: String] = ["华语": "mandopop", "粤语": "cantonese", "国风": "guzheng",
-                                     "电子": "electronic", "摇滚": "rock", "爵士": "jazz",
-                                     "放松": "chill", "流行": "pop", "古典": "classical"]
+    let tags = ["华语", "抖音热歌", "民谣", "粤语", "国风", "电子", "摇滚", "放松"]
+    let tagMap: [String: String] = ["华语": "mandopop", "抖音热歌": "抖音", "民谣": "民谣",
+                                     "粤语": "cantonese", "国风": "guzheng",
+                                     "电子": "electronic", "摇滚": "rock", "放松": "chill"]
+
+    struct Playlist: Identifiable { let id = UUID(); let name: String; let tracks: [Track] }
+    @Published var playlists: [Playlist] = []
 
     init() {
         if let ids = UserDefaults.standard.array(forKey: favKey) as? [String] {
@@ -63,7 +68,7 @@ final class PlayerViewModel: ObservableObject {
             self.updateNowPlayingElapsed(t)
             let dur = self.engine.duration
             if dur > 0, t >= dur - 0.5 {
-                self.playNext()
+                if self.repeatOne { self.seek(to: 0) } else { self.playNext() }
             }
         }
         setupRemoteCommands()
@@ -148,9 +153,15 @@ final class PlayerViewModel: ObservableObject {
     }
 
     func playNext() {
-        guard let cur = current, let idx = queue.firstIndex(of: cur) else { return }
-        let next = min(idx + 1, queue.count - 1)
-        if next != idx { play(queue[next]) }
+        guard let cur = current, let idx = queue.firstIndex(of: cur), !queue.isEmpty else { return }
+        if isShuffle, queue.count > 1 {
+            var r = idx
+            while r == idx { r = Int.random(in: 0..<queue.count) }
+            play(queue[r])
+            return
+        }
+        let next = (idx + 1) % queue.count   // 列表循环
+        play(queue[next])
     }
 
     func playPrev() {
@@ -188,7 +199,27 @@ final class PlayerViewModel: ObservableObject {
     func loadCharts() async {
         isLoading = true
         defer { isLoading = false }
-        do { charts = try await AudiusSource.trending() } catch { charts = [] }
+        // 中文为主的混合热榜：华语 + 抖音 + 民谣 + 粤语
+        var mixed: [Track] = []
+        for q in ["mandopop", "抖音", "民谣", "cantonese"] {
+            if let list = try? await AudiusSource.byQuery(q, limit: 10) { mixed += list }
+        }
+        var seen = Set<String>()
+        charts = mixed.filter { seen.insert($0.id).inserted }
+        if charts.isEmpty { charts = (try? await AudiusSource.trending()) ?? [] }
+    }
+
+    /// 推荐歌单卡片
+    func loadPlaylists() async {
+        let defs = [("抖音出圈神曲", "抖音"), ("华语流行精选", "mandopop"),
+                    ("民谣小调", "民谣"), ("粤语经典", "cantonese"), ("国风雅韵", "guzheng")]
+        var result: [Playlist] = []
+        for (name, q) in defs {
+            if let list = try? await AudiusSource.byQuery(q, limit: 15), !list.isEmpty {
+                result.append(Playlist(name: name, tracks: list))
+            }
+        }
+        playlists = result
     }
 
     func loadTag(_ label: String) async {
