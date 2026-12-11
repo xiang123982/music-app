@@ -16,7 +16,7 @@ struct Track: Identifiable, Codable, Hashable {
 }
 
 struct LyricLine: Identifiable, Codable, Hashable {
-    let id = UUID()
+    var id = UUID()
     let time: TimeInterval      // 秒
     let text: String
 }
