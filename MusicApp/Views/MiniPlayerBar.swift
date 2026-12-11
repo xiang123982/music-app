@@ -7,10 +7,8 @@ struct MiniPlayerBar: View {
     var body: some View {
         if let t = player.current {
             HStack(spacing: 12) {
-                AsyncImage(url: t.artworkURL) { img in
-                    img.resizable().scaledToFill()
-                } placeholder: { Color.gray.opacity(0.4) }
-                .frame(width: 38, height: 38).cornerRadius(6).clipped()
+                ArtworkView(track: t, corner: 6)
+                    .frame(width: 40, height: 40)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(t.title).lineLimit(1).font(.subheadline.bold())
@@ -20,16 +18,23 @@ struct MiniPlayerBar: View {
                 Button { player.togglePlay() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.title2)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 Button { player.playNext() } label: {
-                    Image(systemName: "forward.fill").font(.title2)
+                    Image(systemName: "forward.fill")
+                        .font(.title2)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
-            .padding(10)
-            .background(.ultraThinMaterial)
-            .cornerRadius(12)
-            .padding(.horizontal, 8)
-            .padding(.bottom, 4)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+            .contentShape(Rectangle())
             .onTapGesture { showPlayer = true }
         }
     }
