@@ -5,18 +5,20 @@ struct RootView: View {
     @State private var showPlayer = false
 
     var body: some View {
-        TabView {
-            SearchView()
-                .tabItem { Label("搜索", systemImage: "magnifyingglass") }
-            ChartsView()
-                .tabItem { Label("榜单", systemImage: "chart.line.uptrend.xyaxis") }
-            LocalView()
-                .tabItem { Label("本地", systemImage: "folder") }
-            MeView()
-                .tabItem { Label("我的", systemImage: "person.crop.circle") }
-        }
-        .safeAreaInset(edge: .bottom) {
-            MiniPlayerBar(showPlayer: $showPlayer)
+        VStack(spacing: 0) {
+            TabView {
+                NavigationStack { HomeView() }
+                    .tabItem { Label("推荐", systemImage: "house") }
+                NavigationStack { ExploreView() }
+                    .tabItem { Label("探索", systemImage: "safari") }
+                NavigationStack { LibraryView() }
+                    .tabItem { Label("音乐库", systemImage: "music.note") }
+            }
+            // 迷你播放条独立一行，与标签栏完全分开，避免重叠误触
+            if player.current != nil {
+                Divider()
+                MiniPlayerBar(showPlayer: $showPlayer)
+            }
         }
         .sheet(isPresented: $showPlayer) {
             NowPlayingView()
