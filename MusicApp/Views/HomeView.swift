@@ -1,38 +1,48 @@
 import SwiftUI
 
-/// 推荐页（网易云风格）：横滑大卡片（每日推荐/私人雷达）+ 喜爱推荐 + 近期热播
+/// 推荐页：专属精选推荐（横滑歌单卡）+ 新歌速递 + 近期热播，中文音源为主
 struct HomeView: View {
     @EnvironmentObject var player: PlayerViewModel
-    @State private var loved: [Track] = []
 
-    private var cardWidth: CGFloat { UIScreen.main.bounds.width * 0.72 }
+    private var cardWidth: CGFloat { UIScreen.main.bounds.width * 0.62 }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 22) {
-                Text("推荐")
-                    .font(.title2.bold())
-                    .frame(maxWidth: .infinity, alignment: .center)
+            VStack(alignment: .leading, spacing: 20) {
+                Text("推荐").font(.system(size: 36, weight: .heavy))
+                Text("专属精选推荐").font(.title3.bold())
 
-                // 横滑大卡片
+                // 横滑歌单卡
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
-                        dailyCard
-                        radarCard
+                        ForEach(player.playlists) { pl in
+                            NavigationLink {
+                                PlaylistDetailView(playlist: pl)
+                            } label: {
+                                playlistCard(pl)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if player.playlists.isEmpty {
+                            RoundedRectangle(cornerRadius: 18)
+                                .fill(Color.gray.opacity(0.15))
+                                .frame(width: cardWidth, height: 330)
+                                .overlay(ProgressView())
+                        }
                     }
                     .padding(.horizontal, 18)
                 }
                 .padding(.horizontal, -18)
 
-                // 根据你喜爱的歌曲推荐
-                sectionHeader("根据你喜爱的歌曲推荐")
-                ForEach(lovedList) { t in
-                    songRow(t) { player.play(t, from: lovedList) }
+                // 新歌速递
+                sectionHeader("新歌速递")
+                ForEach(Array(player.charts.prefix(6))) { t in
+                    songRow(t) { player.play(t, from: player.charts) }
                 }
 
                 // 近期热播
                 sectionHeader("近期热播")
-                ForEach(Array(player.charts.prefix(8))) { t in
+                ForEach(Array(player.charts.dropFirst(6).prefix(8))) { t in
                     songRow(t) { player.play(t, from: player.charts) }
                 }
                 if player.charts.isEmpty {
@@ -45,84 +55,44 @@ struct HomeView: View {
         }
         .onAppear {
             if player.charts.isEmpty { Task { await player.loadCharts() } }
-            Task { await loadLoved() }
+            if player.playlists.isEmpty { Task { await player.loadPlaylists() } }
         }
     }
 
-    private var lovedList: [Track] {
-        loved.isEmpty ? Array(player.charts.dropFirst(4).prefix(6)) : loved
-    }
-
-    private func loadLoved() async {
-        // 有收藏时按收藏歌手找相似，否则用热门
-        if let fav = player.favorites.first {
-            if let list = try? await AudiusSource.byQuery(fav.artist), !list.isEmpty {
-                loved = Array(list.prefix(6))
+    private func playlistCard(_ pl: PlayerViewModel.Playlist) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            if let first = pl.tracks.first {
+                ArtworkView(track: first, corner: 0)
+                    .scaledToFill()
+                    .frame(width: cardWidth, height: 330)
+                    .clipped()
+            } else {
+                Color.gray.opacity(0.3)
             }
-        }
-    }
-
-    // 每日推荐红卡
-    private var dailyCard: some View {
-        Button {
-            if let first = player.charts.first { player.play(first, from: player.charts) }
-        } label: {
-            ZStack(alignment: .bottomLeading) {
-                LinearGradient(colors: [Color(red: 0.95, green: 0.25, blue: 0.2),
-                                        Color(red: 0.9, green: 0.4, blue: 0.35)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                VStack(alignment: .leading, spacing: 8) {
-                    Spacer()
-                    Text("每日推荐").font(.system(size: 40, weight: .heavy))
-                    Spacer()
-                    Text("专属推荐").font(.subheadline)
-                    Text(artistLine).font(.subheadline).lineLimit(3)
+            // 底部渐变保证文字可读
+            LinearGradient(colors: [.clear, .black.opacity(0.65)],
+                           startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "music.note.circle.fill").font(.title3)
+                    Text("音乐盒").font(.subheadline.bold())
                 }
-                .padding(22)
-                .foregroundColor(.white)
+                Spacer()
+                Text("推荐歌单").font(.caption).opacity(0.85)
+                Text(pl.name).font(.title3.bold()).lineLimit(1)
+                Text("\(pl.tracks.count) 首 · 点击播放").font(.caption).opacity(0.85)
             }
-            .frame(width: cardWidth, height: 380)
-            .cornerRadius(18)
+            .padding(16)
+            .foregroundColor(.white)
         }
-    }
-
-    private var artistLine: String {
-        let names = player.charts.prefix(6).map { $0.artist }
-        return names.isEmpty ? "根据你的口味，每天更新" : names.joined(separator: "、") + " 以及其他"
-    }
-
-    // 私人雷达深色卡
-    private var radarCard: some View {
-        Button {
-            let list = player.favorites.isEmpty ? player.charts : player.favorites
-            if let first = list.first { player.play(first, from: list) }
-        } label: {
-            ZStack(alignment: .bottomLeading) {
-                if let t = (player.favorites.first ?? player.charts.first) {
-                    ArtworkView(track: t, corner: 0)
-                        .scaledToFill()
-                        .frame(width: cardWidth, height: 380)
-                        .clipped()
-                        .overlay(Color.black.opacity(0.45))
-                } else {
-                    Color(white: 0.15)
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("专属雷达").font(.subheadline)
-                    Text("私人雷达").font(.system(size: 32, weight: .heavy))
-                    Text("今天从《\(player.favorites.first?.title ?? player.charts.first?.title ?? "热门歌曲")》开始")
-                        .font(.subheadline).lineLimit(2)
-                }
-                .padding(22)
-                .foregroundColor(.white)
-            }
-            .frame(width: cardWidth, height: 380)
-            .cornerRadius(18)
-        }
+        .frame(width: cardWidth, height: 330)
+        .cornerRadius(18)
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
     }
 
     private func sectionHeader(_ title: String) -> some View {
         HStack(spacing: 6) {
+            Image(systemName: "music.note").font(.subheadline.bold())
             Text(title).font(.title3.bold())
             Image(systemName: "chevron.right").font(.subheadline.bold()).foregroundColor(.red)
         }
@@ -145,5 +115,27 @@ struct HomeView: View {
             }
         }
         .foregroundColor(.primary)
+    }
+}
+
+/// 歌单详情
+struct PlaylistDetailView: View {
+    let playlist: PlayerViewModel.Playlist
+    @EnvironmentObject var player: PlayerViewModel
+
+    var body: some View {
+        List {
+            Button {
+                if let first = playlist.tracks.first { player.play(first, from: playlist.tracks) }
+            } label: {
+                Label("播放全部（\(playlist.tracks.count) 首）", systemImage: "play.fill")
+                    .foregroundColor(.red)
+            }
+            ForEach(playlist.tracks) { t in
+                TrackRow(track: t) { player.play(t, from: playlist.tracks) }
+            }
+        }
+        .navigationTitle(playlist.name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
