@@ -72,4 +72,13 @@ final class LocalLibrary {
         let d = asset.duration
         return d.isIndefinite ? 0 : Int(CMTimeGetSeconds(d))
     }
+
+    /// 把已下载的临时文件收进 Downloads 目录
+    func saveDownloaded(tmp: URL, title: String, ext: String) throws -> URL {
+        let safe = title.components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
+        let base = safe.isEmpty ? "track" : String(safe.prefix(30))
+        let target = downloadsDir.appendingPathComponent("\(base)-\(UUID().uuidString.prefix(6)).\(ext)")
+        try fm.moveItem(at: tmp, to: target)
+        return target
+    }
 }
