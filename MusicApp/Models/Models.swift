@@ -9,6 +9,7 @@ struct Track: Identifiable, Codable, Hashable {
     let streamURL: URL?          // 在线流地址；本地文件为 fileURL
     let artworkURL: URL?
     var artworkData: Data? = nil   // 本地/音乐库内嵌封面
+    var originalURL: URL? = nil    // 原始音质文件地址（部分在线曲目支持）
     var lyrics: [LyricLine]
     var isLocal: Bool
 
