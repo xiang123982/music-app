@@ -35,7 +35,7 @@ struct RootView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 6)
         }
-        .sheet(isPresented: $showPlayer) {
+        .fullScreenCover(isPresented: $showPlayer) {
             NowPlayingView()
         }
     }
