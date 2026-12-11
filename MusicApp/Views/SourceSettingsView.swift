@@ -6,6 +6,8 @@ struct SourceSettingsView: View {
     @EnvironmentObject var player: PlayerViewModel
     @State private var showPicker = false
     @State private var showJSPicker = false
+    @State private var showJSPaste = false
+    @State private var jsText = ""
     @State private var showLink = false
     @State private var linkTitle = ""
     @State private var linkArtist = ""
@@ -38,6 +40,9 @@ struct SourceSettingsView: View {
                         Text(JSSourceEngine.shared.scriptName ?? "未加载脚本")
                             .font(.caption).foregroundColor(.secondary)
                     }
+                }
+                Button { showJSPaste = true } label: {
+                    Label("粘贴 JS 源码加载", systemImage: "doc.plaintext").foregroundColor(.pink)
                 }
                 Button { showLink = true } label: {
                     Label("从链接导入", systemImage: "link.badge.plus").foregroundColor(.pink)
@@ -126,6 +131,33 @@ struct SourceSettingsView: View {
                 }
                 showToast = true
             case .failure: break
+            }
+        }
+        .sheet(isPresented: $showJSPaste) {
+            NavigationStack {
+                TextEditor(text: $jsText)
+                    .font(.system(.footnote, design: .monospaced))
+                    .padding(8)
+                    .navigationTitle("粘贴 JS 源码")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("取消") { showJSPaste = false }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("加载") {
+                                if jsText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    toast = "请先粘贴脚本代码"
+                                } else if let err = JSSourceEngine.shared.load(script: jsText, name: "粘贴脚本") {
+                                    toast = "脚本加载失败：\(err)"
+                                } else {
+                                    toast = "JS 音源已加载：粘贴脚本"
+                                }
+                                showToast = true
+                                showJSPaste = false
+                            }
+                        }
+                    }
             }
         }
         .alert("从链接导入", isPresented: $showLink) {
