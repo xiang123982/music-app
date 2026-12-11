@@ -31,8 +31,9 @@ final class PlayerViewModel: ObservableObject {
     private let favKey = "favIDs"
     private var downloadedIDs = Set<String>()
 
-    let tags = ["电子", "摇滚", "爵士", "放松", "流行", "古典"]
-    let tagMap: [String: String] = ["电子": "electronic", "摇滚": "rock", "爵士": "jazz",
+    let tags = ["华语", "粤语", "国风", "电子", "摇滚", "爵士", "放松", "流行", "古典"]
+    let tagMap: [String: String] = ["华语": "mandopop", "粤语": "cantonese", "国风": "guzheng",
+                                     "电子": "electronic", "摇滚": "rock", "爵士": "jazz",
                                      "放松": "chill", "流行": "pop", "古典": "classical"]
 
     init() {
@@ -47,9 +48,10 @@ final class PlayerViewModel: ObservableObject {
         // 扫描沙盒里直接放入的音频（爱思“应用文件”等方式）
         let known = Set(customSources.map { $0.url })
         for u in library.scanSandboxAudio(existingURLs: known) {
+            let parsed = Self.splitArtistTitle(u.deletingPathExtension().lastPathComponent, fallbackArtist: "本地文件")
             let s = CustomSource(id: "local-\(u.lastPathComponent)",
-                                 title: u.deletingPathExtension().lastPathComponent,
-                                 artist: "本地文件", url: u, isFile: true, addedAt: Date())
+                                 title: parsed.title,
+                                 artist: parsed.artist, url: u, isFile: true, addedAt: Date())
             customSources.append(s)
         }
         library.saveSources(customSources)
@@ -196,6 +198,33 @@ final class PlayerViewModel: ObservableObject {
         do { tagTracks = try await AudiusSource.byQuery(t) } catch { tagTracks = [] }
     }
 
+    /// 听歌模式：按主题词拉一批歌并直接连播
+    func playMode(_ query: String) async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let list: [Track]
+            if query == "trending" { list = try await AudiusSource.trending() }
+            else { list = try await AudiusSource.byQuery(query) }
+            guard let first = list.first else { return }
+            searchResults = list
+            play(first, from: list)
+        } catch { }
+    }
+
+    let hotSearches = ["留在深秋", "爱我", "独角戏", "晴天", "稻香", "起风了", "周杰伦", "华语流行", "Chill"]
+    struct Mode: Identifiable, Hashable { let id = UUID(); let name: String; let query: String; let color: Color }
+    let modeList: [Mode] = [
+        Mode(name: "默认推荐", query: "trending", color: .green),
+        Mode(name: "Chill 放松", query: "chill", color: .mint),
+        Mode(name: "驾车", query: "drive", color: .blue),
+        Mode(name: "动感", query: "edm", color: .red),
+        Mode(name: "华语", query: "mandopop", color: .pink),
+        Mode(name: "DJ", query: "remix", color: .purple),
+        Mode(name: "起床", query: "morning", color: .orange),
+        Mode(name: "国风", query: "guzheng", color: .teal)
+    ]
+
     // MARK: - 自定义音源 / 本地
     private func rebuildLocal() {
         localTracks = customSources.map { s in
@@ -249,10 +278,25 @@ final class PlayerViewModel: ObservableObject {
 
     func addImportedFile(_ src: URL, title: String, artist: String) {
         guard let local = try? library.copyImportedFile(from: src) else { return }
-        let s = CustomSource(id: "local-\(local.lastPathComponent)", title: title,
-                             artist: artist, url: local, isFile: true, addedAt: Date())
+        let parsed = Self.splitArtistTitle(title, fallbackArtist: artist)
+        let s = CustomSource(id: "local-\(local.lastPathComponent)", title: parsed.title,
+                             artist: parsed.artist, url: local, isFile: true, addedAt: Date())
         customSources.insert(s, at: 0)
         persist()
+    }
+
+    /// 从“歌手 - 歌名”文件名里拆分歌手与歌名
+    static func splitArtistTitle(_ name: String, fallbackArtist: String) -> (title: String, artist: String) {
+        let clean = name.replacingOccurrences(of: ".mp3", options: .caseInsensitive)
+                       .replacingOccurrences(of: ".m4a", options: .caseInsensitive)
+        for sep in [" - ", " – ", " — ", "_"] {
+            if let r = clean.range(of: sep) {
+                let a = String(clean[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
+                let t = String(clean[r.upperBound...]).trimmingCharacters(in: .whitespaces)
+                if !a.isEmpty && !t.isEmpty { return (t, a) }
+            }
+        }
+        return (clean, fallbackArtist)
     }
 
     func addLinkSource(title: String, artist: String, url: URL) {
