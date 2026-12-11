@@ -32,7 +32,8 @@ final class PlayerViewModel: ObservableObject {
             guard let self else { return }
             self.position = t
             self.updateLyricIndex(at: t)
-            if let dur = self.engine.duration, dur > 0, t >= dur - 0.5 {
+            let dur = self.engine.duration
+            if dur > 0, t >= dur - 0.5 {
                 self.playNext()
             }
         }
