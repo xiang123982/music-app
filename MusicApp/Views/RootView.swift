@@ -11,12 +11,9 @@ struct RootView: View {
                 NavigationStack { HomeView() }
                     .toolbar(.hidden, for: .tabBar)
                     .tag(0)
-                NavigationStack { ExploreView() }
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(1)
                 NavigationStack { LibraryView() }
                     .toolbar(.hidden, for: .tabBar)
-                    .tag(2)
+                    .tag(1)
             }
 
             // 迷你播放条：悬浮胶囊，位于标签栏上方
@@ -26,11 +23,10 @@ struct RootView: View {
                     .padding(.bottom, 8)
             }
 
-            // 自定义胶囊标签栏
+            // 自定义胶囊标签栏：仅保留 推荐 / 音乐库
             HStack(spacing: 0) {
                 tabButton(0, "推荐", "house.fill")
-                tabButton(1, "探索", "safari.fill")
-                tabButton(2, "音乐库", "music.note.list")
+                tabButton(1, "音乐库", "music.note.list")
             }
             .padding(.vertical, 8)
             .background(.ultraThinMaterial)
