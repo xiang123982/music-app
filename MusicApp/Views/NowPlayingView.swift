@@ -1,16 +1,22 @@
 import SwiftUI
 
-/// Apple Music 风格播放页：封面模糊背景 + 大封面 + 左对齐标题 + 细进度条 + 大播放键 + 音量 + 歌词切换
+/// Apple Music 风格播放页：封面模糊背景 + 大封面 + 左对齐标题 + 细进度条 + 随机/循环 + 音量 + 歌词切换
 struct NowPlayingView: View {
     @EnvironmentObject var player: PlayerViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var showLyrics = false
 
+    private var coverSide: CGFloat { UIScreen.main.bounds.width - 72 }
+
+    private var hasArtwork: Bool {
+        guard let t = player.current else { return false }
+        return t.artworkData != nil || t.artworkURL != nil
+    }
+
     var body: some View {
         ZStack {
             background
             VStack(spacing: 0) {
-                // 顶部抓手
                 Capsule().fill(.white.opacity(0.4))
                     .frame(width: 40, height: 5)
                     .padding(.top, 10)
@@ -64,22 +70,35 @@ struct NowPlayingView: View {
                 .padding(.horizontal, 28)
                 .padding(.top, 10)
 
-                // 播放控制
-                HStack(spacing: 56) {
+                // 播放控制：随机 / 上一首 / 播放 / 下一首 / 单曲循环
+                HStack(spacing: 0) {
+                    Button { player.isShuffle.toggle() } label: {
+                        Image(systemName: "shuffle")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundColor(player.isShuffle ? .pink : .white.opacity(0.7))
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                    }
                     Button { player.playPrev() } label: {
                         Image(systemName: "backward.fill").font(.system(size: 30))
-                            .frame(width: 60, height: 60)
+                            .frame(maxWidth: .infinity, minHeight: 60)
                     }
                     Button { player.togglePlay() } label: {
                         Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                             .font(.system(size: 44))
-                            .frame(width: 80, height: 80)
+                            .frame(maxWidth: .infinity, minHeight: 80)
                     }
                     Button { player.playNext() } label: {
                         Image(systemName: "forward.fill").font(.system(size: 30))
-                            .frame(width: 60, height: 60)
+                            .frame(maxWidth: .infinity, minHeight: 60)
+                    }
+                    Button { player.repeatOne.toggle() } label: {
+                        Image(systemName: player.repeatOne ? "repeat.1" : "repeat")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundColor(player.repeatOne ? .pink : .white.opacity(0.7))
+                            .frame(maxWidth: .infinity, minHeight: 56)
                     }
                 }
+                .padding(.horizontal, 16)
                 .padding(.top, 6)
 
                 // 音量
@@ -112,38 +131,54 @@ struct NowPlayingView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 24)
             }
+            .frame(maxWidth: .infinity)
         }
         .foregroundColor(.white)
         .preferredColorScheme(.dark)
     }
 
-    // 封面模糊铺底
+    // 背景：暖色渐变打底，有封面时叠加模糊封面（overlay 不影响布局）
     private var background: some View {
-        ZStack {
-            if let t = player.current {
-                ArtworkView(track: t, corner: 0)
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .blur(radius: 60)
-                    .overlay(Color.black.opacity(0.35))
-            } else {
-                Color(white: 0.12)
+        LinearGradient(colors: [Color(red: 0.42, green: 0.30, blue: 0.20),
+                                Color(red: 0.16, green: 0.11, blue: 0.08)],
+                       startPoint: .top, endPoint: .bottom)
+            .overlay {
+                if hasArtwork, let t = player.current {
+                    ArtworkView(track: t, corner: 0)
+                        .scaledToFill()
+                        .blur(radius: 60)
+                        .opacity(0.9)
+                }
             }
-        }
-        .ignoresSafeArea()
+            .overlay(Color.black.opacity(0.3))
+            .ignoresSafeArea()
+            .clipped()
     }
 
     private var coverPane: some View {
         Group {
             if let t = player.current {
-                ArtworkView(track: t, corner: 10)
-                    .aspectRatio(1, contentMode: .fit)
-                    .padding(.horizontal, 36)
-                    .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
-                    .scaleEffect(player.isPlaying ? 1.0 : 0.88)
-                    .animation(.spring(duration: 0.35), value: player.isPlaying)
+                if hasArtwork {
+                    ArtworkView(track: t, corner: 10)
+                        .frame(width: coverSide, height: coverSide)
+                        .clipped()
+                } else {
+                    // 无封面：渐变方块 + 音符，不再撑满全屏
+                    ZStack {
+                        LinearGradient(colors: [Color(white: 0.32), Color(white: 0.18)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Image(systemName: "music.note")
+                            .font(.system(size: 64))
+                            .foregroundColor(.white.opacity(0.4))
+                    }
+                    .frame(width: coverSide, height: coverSide)
+                    .cornerRadius(10)
+                }
             }
         }
+        .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
+        .scaleEffect(player.isPlaying ? 1.0 : 0.88)
+        .animation(.spring(duration: 0.35), value: player.isPlaying)
     }
 
     private var lyricsPane: some View {
@@ -172,6 +207,7 @@ struct NowPlayingView: View {
                     withAnimation { proxy.scrollTo(player.lyricLines[idx].id, anchor: .center) }
                 }
             }
+            .frame(height: coverSide + 40)
             .padding(.horizontal, 8)
         }
     }
