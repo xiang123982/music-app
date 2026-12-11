@@ -40,6 +40,12 @@
 	</array>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>需要访问“文件”App 以导入本地音乐。</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>需要访问媒体资料库以播放你同步到手机的音乐。</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>
