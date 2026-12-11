@@ -34,14 +34,22 @@ enum AudiusSource {
             let title: String
             let duration: Int
             let user: User?
-            let cover_art_sizes: String?
+            let artwork: Artwork?
             struct User: Decodable { let name: String? }
+            struct Artwork: Decodable {
+                let s150: String?
+                let s480: String?
+                let s1000: String?
+                enum CodingKeys: String, CodingKey {
+                    case s150 = "150x150", s480 = "480x480", s1000 = "1000x1000"
+                }
+            }
         }
         guard let root = try? JSONDecoder().decode(Root.self, from: data) else { throw SourceError.decode }
         return root.data.map { item in
             let tid = String(item.track_id)
             let stream = URL(string: "\(base)/v1/tracks/\(tid)/stream?app_name=\(appName)")
-            let cover = URL(string: "\(base)/v1/tracks/\(tid)/cover?app_name=\(appName)&size=480")
+            let cover = URL(string: item.artwork?.s480 ?? item.artwork?.s150 ?? item.artwork?.s1000 ?? "")
             return Track(id: tid, title: item.title,
                          artist: item.user?.name ?? "Audius 艺人",
                          album: "Audius", duration: item.duration,
