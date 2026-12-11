@@ -21,6 +21,19 @@ struct TrackRow: View {
                 Text(track.artist).lineLimit(1).font(.caption).foregroundColor(.secondary)
             }
             Spacer()
+
+            if !track.isLocal {
+                if player.downloadingIDs.contains(track.id) {
+                    ProgressView().frame(width: 24, height: 24)
+                } else if player.isDownloaded(track) {
+                    Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                } else {
+                    Button { Task { await player.download(track) } } label: {
+                        Image(systemName: "arrow.down.circle").foregroundColor(.blue)
+                    }
+                }
+            }
+
             Button { player.toggleFav(track) } label: {
                 Image(systemName: player.isFav(track) ? "heart.fill" : "heart")
                     .foregroundColor(player.isFav(track) ? .pink : .gray)
