@@ -75,6 +75,20 @@ final class PlayerViewModel: ObservableObject {
         engine.play(url)
         isPlaying = true
         engine.setVolume(volume)
+        // 歌词自动在线匹配（本地/无词曲目）
+        if track.lyrics.isEmpty {
+            let tid = track.id
+            let dur = track.duration > 0 ? track.duration : Int(engine.duration)
+            Task { [weak self] in
+                let lines = await LyricsService.match(title: track.title, artist: track.artist, duration: dur)
+                guard let self, !lines.isEmpty, self.current?.id == tid else { return }
+                self.lyricLines = lines
+                self.currentLyricIndex = 0
+                if let i = self.queue.firstIndex(where: { $0.id == tid }) {
+                    self.queue[i].lyrics = lines
+                }
+            }
+        }
     }
 
     func togglePlay() {
@@ -151,6 +165,38 @@ final class PlayerViewModel: ObservableObject {
         musicLibTracks = MusicLibrarySource.songs()
         rebuildLocal()
         return musicLibTracks.count
+    }
+
+    /// 网盘歌曲：下载缓存后播放（WebDAV）
+    func playWebDAV(_ entry: WebDAVEntry, config: WebDAVConfig) async -> Bool {
+        // 已缓存则直接播
+        let plainTitle = (entry.name as NSString).deletingPathExtension
+        if let hit = customSources.first(where: { $0.title == plainTitle && $0.isFile && $0.artist == "网盘" }) {
+            if let t = localTracks.first(where: { $0.id == hit.id }) {
+                play(t, from: localTracks)
+                return true
+            }
+        }
+        isLoading = true
+        defer { isLoading = false }
+        var req = URLRequest(url: entry.url)
+        req.setValue(WebDAVSource.authHeader(config), forHTTPHeaderField: "Authorization")
+        req.timeoutInterval = 120
+        do {
+            let (tmp, resp) = try await URLSession.shared.download(for: req)
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { return false }
+            let ext = entry.url.pathExtension.isEmpty ? "mp3" : entry.url.pathExtension
+            let local = try library.saveDownloaded(tmp: tmp, title: entry.name, ext: ext)
+            let title = (entry.name as NSString).deletingPathExtension
+            let s = CustomSource(id: "dav-\(local.lastPathComponent)", title: title,
+                                 artist: "网盘", url: local, isFile: true, addedAt: Date())
+            customSources.insert(s, at: 0)
+            persist()
+            if let t = localTracks.first(where: { $0.id == s.id }) {
+                play(t, from: localTracks)
+            }
+            return true
+        } catch { return false }
     }
 
     func addImportedFile(_ src: URL, title: String, artist: String) {
