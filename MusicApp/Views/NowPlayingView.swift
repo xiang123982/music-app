@@ -16,7 +16,9 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        ZStack {
+            background
+            VStack(spacing: 0) {
             Capsule().fill(.white.opacity(0.4))
                 .frame(width: 40, height: 5)
                 .padding(.top, 10)
@@ -129,9 +131,8 @@ struct NowPlayingView: View {
                 .padding(.bottom, 24)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(background.ignoresSafeArea())
+        }
         .foregroundColor(.white)
-        .presentationBackground(Color(red: 0.42, green: 0.30, blue: 0.20))
         .preferredColorScheme(.dark)
     }
 
