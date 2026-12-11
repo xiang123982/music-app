@@ -35,6 +35,7 @@ enum AudiusSource {
             let duration: Int
             let user: User?
             let artwork: Artwork?
+            let is_downloadable: Bool?
             struct User: Decodable { let name: String? }
             struct Artwork: Decodable {
                 let s150: String?
@@ -50,10 +51,14 @@ enum AudiusSource {
             let tid = String(item.track_id)
             let stream = URL(string: "\(base)/v1/tracks/\(tid)/stream?app_name=\(appName)")
             let cover = URL(string: item.artwork?.s480 ?? item.artwork?.s150 ?? item.artwork?.s1000 ?? "")
+            // 可下载曲目提供原始文件地址（原音音质）
+            let original: URL? = (item.is_downloadable == true)
+                ? URL(string: "\(base)/v1/tracks/\(tid)/download?app_name=\(appName)") : nil
             return Track(id: tid, title: item.title,
                          artist: item.user?.name ?? "Audius 艺人",
                          album: "Audius", duration: item.duration,
                          streamURL: stream, artworkURL: cover,
+                         originalURL: original,
                          lyrics: [], isLocal: false)
         }
     }
