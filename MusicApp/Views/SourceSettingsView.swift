@@ -14,9 +14,22 @@ struct SourceSettingsView: View {
 
     var body: some View {
         Form {
+            Section("音质选择") {
+                Picker("在线播放音质", selection: Binding(
+                    get: { player.qualityOriginal },
+                    set: { player.setQuality(original: $0) })) {
+                    Text("标准音质").tag(false)
+                    Text("原音音质").tag(true)
+                }
+                .pickerStyle(.segmented)
+                Text(player.qualityOriginal
+                     ? "原音：优先播放原始文件（仅部分曲目支持，不支持时自动回落标准），更耗流量"
+                     : "标准：流媒体转码，加载快、省流量")
+                    .font(.caption).foregroundColor(.secondary)
+            }
             Section {
                 NavigationLink { WebDAVView() } label: {
-                    Label("网盘 (WebDAV)", systemImage: "externaldrive.connected.to.line.below").foregroundColor(.pink)
+                    Label("云盘 (WebDAV)", systemImage: "externaldrive.connected.to.line.below").foregroundColor(.pink)
                 }
                 Button {
                     Task {
