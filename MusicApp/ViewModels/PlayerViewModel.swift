@@ -287,8 +287,8 @@ final class PlayerViewModel: ObservableObject {
 
     /// 从“歌手 - 歌名”文件名里拆分歌手与歌名
     static func splitArtistTitle(_ name: String, fallbackArtist: String) -> (title: String, artist: String) {
-        let clean = name.replacingOccurrences(of: ".mp3", options: .caseInsensitive)
-                       .replacingOccurrences(of: ".m4a", options: .caseInsensitive)
+        let clean = name.replacingOccurrences(of: ".mp3", with: "", options: .caseInsensitive)
+                       .replacingOccurrences(of: ".m4a", with: "", options: .caseInsensitive)
         for sep in [" - ", " – ", " — ", "_"] {
             if let r = clean.range(of: sep) {
                 let a = String(clean[..<r.lowerBound]).trimmingCharacters(in: .whitespaces)
