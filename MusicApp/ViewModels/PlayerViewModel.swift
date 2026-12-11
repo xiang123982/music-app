@@ -143,7 +143,25 @@ final class PlayerViewModel: ObservableObject {
         current = track
         lyricLines = track.lyrics
         currentLyricIndex = 0
+        // JS 音源曲目：先经脚本取播放直链，再起播
+        if track.streamURL == nil, let src = track.jsSource, let meta = track.jsMetaJSON {
+            let tid = track.id
+            Task.detached { [weak self] in
+                let info = (try? JSONSerialization.jsonObject(with: Data(meta.utf8))) as? [String: Any] ?? [:]
+                let urlStr = JSSourceEngine.shared.musicURL(source: src, musicInfo: info)
+                await MainActor.run {
+                    guard let self, self.current?.id == tid,
+                          let s = urlStr, let u = URL(string: s) else { return }
+                    self.startPlayback(track: track, url: u)
+                }
+            }
+            return
+        }
         guard let url = preferredURL(for: track) else { return }
+        startPlayback(track: track, url: url)
+    }
+
+    private func startPlayback(track: Track, url: URL) {
         engine.onFailure = { [weak self] in self?.engine.retry() }
         engine.play(url)
         isPlaying = true
@@ -213,7 +231,41 @@ final class PlayerViewModel: ObservableObject {
         guard !kw.isEmpty else { searchResults = []; return }
         isLoading = true
         defer { isLoading = false }
+        // 优先使用已加载且支持搜索的 JS 音源
+        if JSSourceEngine.shared.hasSearch {
+            let raw = await Task.detached { JSSourceEngine.shared.searchRaw(keyword: kw) }.value
+            if let tracks = Self.parseJSSearch(raw), !tracks.isEmpty {
+                searchResults = tracks
+                return
+            }
+        }
         do { searchResults = try await AudiusSource.search(kw) } catch { searchResults = [] }
+    }
+
+    /// 解析 lx 脚本搜索结果（兼容常见字段命名）
+    static func parseJSSearch(_ raw: String?) -> [Track]? {
+        guard let raw, let d = raw.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        let list = (obj["list"] as? [[String: Any]]) ?? (obj["musicList"] as? [[String: Any]]) ?? []
+        guard !list.isEmpty else { return nil }
+        let defaultSrc = JSSourceEngine.shared.declaredSources.first(where: { $0.hasSearch })?.key ?? ""
+        return list.enumerated().map { idx, m in
+            let title = (m["name"] as? String) ?? (m["title"] as? String) ?? "未知"
+            var artist = (m["singer"] as? String) ?? (m["artist"] as? String) ?? ""
+            if artist.isEmpty, let arr = m["singer"] as? [[String: Any]] {
+                artist = arr.compactMap { $0["name"] as? String }.joined(separator: "/")
+            }
+            if artist.isEmpty { artist = "未知" }
+            let album = (m["albumName"] as? String) ?? (m["album"] as? String) ?? ""
+            let dur = (m["interval"] as? Int) ?? Int((m["interval"] as? String) ?? "") ?? 0
+            let img = (m["img"] as? String) ?? (m["pic"] as? String)
+            let id = "js_" + "\(m["id"] ?? idx)" + "_" + ((m["songmid"] as? String) ?? "")
+            let metaJSON = (try? JSONSerialization.data(withJSONObject: m)).flatMap { String(data: $0, encoding: .utf8) }
+            let src = (m["source"] as? String) ?? defaultSrc
+            return Track(id: id, title: title, artist: artist, album: album, duration: dur,
+                         streamURL: nil, artworkURL: img.flatMap { URL(string: $0) },
+                         lyrics: [], isLocal: false, jsSource: src, jsMetaJSON: metaJSON)
+        }
     }
 
     func loadCharts() async {
