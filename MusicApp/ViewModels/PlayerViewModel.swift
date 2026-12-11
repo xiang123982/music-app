@@ -231,8 +231,9 @@ final class PlayerViewModel: ObservableObject {
 
     /// 推荐歌单卡片
     func loadPlaylists() async {
-        let defs = [("抖音出圈神曲", "抖音"), ("华语流行精选", "mandopop"),
-                    ("民谣小调", "民谣"), ("粤语经典", "cantonese"), ("国风雅韵", "guzheng")]
+        let defs = [("抖音蹦迪神曲", "抖音"), ("热门DJ", "DJ"), ("爆火翻唱", "翻唱"),
+                    ("粤语燃曲", "cantonese"), ("华语流行精选", "mandopop"),
+                    ("民谣小调", "民谣"), ("国风雅韵", "guzheng")]
         var result: [Playlist] = []
         for (name, q) in defs {
             if let list = try? await AudiusSource.byQuery(q, limit: 15), !list.isEmpty {
