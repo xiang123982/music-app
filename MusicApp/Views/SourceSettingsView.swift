@@ -15,6 +15,9 @@ struct SourceSettingsView: View {
     var body: some View {
         Form {
             Section {
+                NavigationLink { WebDAVView() } label: {
+                    Label("网盘 (WebDAV)", systemImage: "externaldrive.connected.to.line.below").foregroundColor(.pink)
+                }
                 Button {
                     Task {
                         let n = await player.importMusicLibrary()
