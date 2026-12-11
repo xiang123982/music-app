@@ -43,8 +43,9 @@ enum WebDAVSource {
         req.setValue("application/xml", forHTTPHeaderField: "Content-Type")
         req.httpBody = "<?xml version=\"1.0\"?><propfind xmlns=\"DAV:\"><prop><resourcetype/><displayname/></prop></propfind>".data(using: .utf8)
         let (data, resp) = try await URLSession.shared.data(for: req)
-        guard let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode) || http.statusCode == 207 else {
-            throw NSError(domain: "WebDAV", code: http.statusCode)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
+        guard (200...299).contains(code) || code == 207 else {
+            throw NSError(domain: "WebDAV", code: code)
         }
         let parser = PropfindParser(base: dirURL)
         return parser.parse(data)
