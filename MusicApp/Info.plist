@@ -50,5 +50,31 @@
 	<true/>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.netscape.javascript-source</string>
+			<key>UTTypeDescription</key>
+			<string>JavaScript 音源脚本</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.text</string>
+				<string>public.source-code</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>js</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>text/javascript</string>
+					<string>application/javascript</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>
