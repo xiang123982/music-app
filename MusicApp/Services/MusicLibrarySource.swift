@@ -15,6 +15,7 @@ enum MusicLibrarySource {
         guard let items = MPMediaQuery.songs().items else { return [] }
         return items.compactMap { it in
             guard !it.hasProtectedAsset, let url = it.assetURL else { return nil }
+            let cover = it.artwork?.image(at: CGSize(width: 300, height: 300))?.jpegData(compressionQuality: 0.8)
             return Track(id: "mlib-\(it.persistentID)",
                          title: it.title ?? "未命名",
                          artist: it.artist ?? "未知歌手",
@@ -22,6 +23,7 @@ enum MusicLibrarySource {
                          duration: Int(it.playbackDuration),
                          streamURL: url,
                          artworkURL: nil,
+                         artworkData: cover,
                          lyrics: [], isLocal: true)
         }
     }
