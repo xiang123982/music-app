@@ -19,6 +19,13 @@ enum JamendoSource {
         return try await fetch(url)
     }
 
+    /// 按风格标签取推荐（electronic / rock / jazz / chill / pop / classical）
+    static func byTag(_ tag: String, limit: Int = 20) async throws -> [Track] {
+        let t = tag.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let url = URL(string: "\(base)?client_id=\(clientID)&format=json&limit=\(limit)&tags=\(t)&order=popularity_total&audioformat=mp32")!
+        return try await fetch(url)
+    }
+
     private static func fetch(_ url: URL) async throws -> [Track] {
         let (data, resp) = try await URLSession.shared.data(from: url)
         guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { throw SourceError.badURL }
