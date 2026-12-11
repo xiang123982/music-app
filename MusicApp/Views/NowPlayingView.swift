@@ -5,6 +5,8 @@ struct NowPlayingView: View {
     @EnvironmentObject var player: PlayerViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var showLyrics = false
+    @State private var spin: Double = 0
+    private let spinTimer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
 
     private var coverSide: CGFloat {
         min(UIScreen.main.bounds.width - 72, UIScreen.main.bounds.height * 0.42)
@@ -157,30 +159,67 @@ struct NowPlayingView: View {
             .clipped()
     }
 
+    /// 旋转碟片 + 中央歌词：播放时碟片匀速旋转，当前歌词直接显示在碟片中央，点碟片可展开完整歌词
     private var coverPane: some View {
-        Group {
-            if let t = player.current {
-                if hasArtwork {
-                    ArtworkView(track: t, corner: 10)
-                        .frame(width: coverSide, height: coverSide)
-                        .clipped()
+        ZStack {
+            // 碟片本体（随播放旋转）
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [Color(white: 0.18), .black],
+                                         center: .center, startRadius: 20, endRadius: coverSide / 2))
+                ForEach(0..<5) { i in
+                    Circle().stroke(Color.white.opacity(0.06), lineWidth: 1)
+                        .padding(coverSide * 0.02 + CGFloat(i) * coverSide * 0.035)
+                }
+                if let t = player.current, hasArtwork {
+                    ArtworkView(track: t, corner: 0)
+                        .frame(width: coverSide * 0.62, height: coverSide * 0.62)
+                        .clipShape(Circle())
                 } else {
-                    // 无封面：渐变方块 + 音符，不再撑满全屏
                     ZStack {
-                        LinearGradient(colors: [Color(white: 0.32), Color(white: 0.18)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Circle().fill(LinearGradient(colors: [Color(white: 0.32), Color(white: 0.18)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
                         Image(systemName: "music.note")
-                            .font(.system(size: 64))
+                            .font(.system(size: 44))
                             .foregroundColor(.white.opacity(0.4))
                     }
-                    .frame(width: coverSide, height: coverSide)
-                    .cornerRadius(10)
+                    .frame(width: coverSide * 0.62, height: coverSide * 0.62)
                 }
+                Circle().fill(Color.black)
+                    .frame(width: coverSide * 0.07, height: coverSide * 0.07)
+                Circle().stroke(Color.white.opacity(0.25), lineWidth: 1)
+                    .frame(width: coverSide * 0.07, height: coverSide * 0.07)
+            }
+            .frame(width: coverSide, height: coverSide)
+            .rotationEffect(.degrees(spin))
+
+            // 中央歌词（不随碟片旋转）
+            if !player.lyricLines.isEmpty, player.lyricLines.indices.contains(player.currentLyricIndex) {
+                VStack(spacing: 6) {
+                    Text(player.lyricLines[player.currentLyricIndex].text)
+                        .font(.headline.bold())
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                    if player.lyricLines.indices.contains(player.currentLyricIndex + 1) {
+                        Text(player.lyricLines[player.currentLyricIndex + 1].text)
+                            .font(.subheadline)
+                            .foregroundColor(.white.opacity(0.55))
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
+                .frame(maxWidth: coverSide * 0.72)
+                .animation(.easeInOut(duration: 0.2), value: player.currentLyricIndex)
             }
         }
         .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
-        .scaleEffect(player.isPlaying ? 1.0 : 0.88)
+        .scaleEffect(player.isPlaying ? 1.0 : 0.92)
         .animation(.spring(duration: 0.35), value: player.isPlaying)
+        .onReceive(spinTimer) { _ in
+            if player.isPlaying { spin = (spin + 0.36).truncatingRemainder(dividingBy: 360) }
+        }
+        .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { showLyrics.toggle() } }
     }
 
     private var lyricsPane: some View {
