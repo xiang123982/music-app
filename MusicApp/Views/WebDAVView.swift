@@ -29,7 +29,7 @@ struct WebDAVView: View {
                     }
                     .disabled(server.isEmpty || user.isEmpty || pass.isEmpty || loading)
                 } header: {
-                    Text("连接网盘")
+                    Text("连接云盘")
                 } footer: {
                     Text("坚果云：网页版 → 安全选项 → 添加应用密码。百度/阿里云盘可先用 Alist 挂载后填 Alist 的 WebDAV 地址。")
                         .font(.caption)
@@ -69,7 +69,7 @@ struct WebDAVView: View {
                         Text("此目录没有音频文件").foregroundColor(.secondary)
                     }
                 } header: {
-                    Text(pathStack.last?.lastPathComponent ?? "网盘")
+                    Text(pathStack.last?.lastPathComponent ?? "云盘")
                 }
                 Section {
                     Button("断开连接", role: .destructive) {
@@ -81,7 +81,7 @@ struct WebDAVView: View {
                 Section { Text(errorText).foregroundColor(.red).font(.caption) }
             }
         }
-        .navigationTitle("网盘 (WebDAV)")
+        .navigationTitle("云盘 (WebDAV)")
         .onAppear {
             if let c = WebDAVSource.loadConfig() {
                 server = c.server; user = c.user; pass = c.pass
