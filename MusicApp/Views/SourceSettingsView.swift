@@ -7,6 +7,7 @@ struct SourceSettingsView: View {
     @State private var showPicker = false
     @State private var showJSPicker = false
     @State private var showJSPaste = false
+    @State private var showImportMenu = false
     @State private var jsText = ""
     @State private var showLink = false
     @State private var linkTitle = ""
@@ -31,18 +32,12 @@ struct SourceSettingsView: View {
                 } label: {
                     Label("从系统音乐库导入", systemImage: "music.note.house").foregroundColor(.pink)
                 }
-                Button { showPicker = true } label: {
-                    Label("从文件导入", systemImage: "doc.badge.plus").foregroundColor(.pink)
-                }
-                Button { showJSPicker = true } label: {
+                Button { showImportMenu = true } label: {
                     VStack(alignment: .leading) {
-                        Label("导入 JS 音源（内置引擎）", systemImage: "curlybraces").foregroundColor(.pink)
-                        Text(JSSourceEngine.shared.scriptName ?? "未加载脚本")
+                        Label("音源导入", systemImage: "square.and.arrow.down").foregroundColor(.pink)
+                        Text(JSSourceEngine.shared.scriptName.map { "已加载脚本：\($0)" } ?? "音频文件 / JS 脚本 / 粘贴源码")
                             .font(.caption).foregroundColor(.secondary)
                     }
-                }
-                Button { showJSPaste = true } label: {
-                    Label("粘贴 JS 源码加载", systemImage: "doc.plaintext").foregroundColor(.pink)
                 }
                 Button { showLink = true } label: {
                     Label("从链接导入", systemImage: "link.badge.plus").foregroundColor(.pink)
@@ -97,6 +92,12 @@ struct SourceSettingsView: View {
         }
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("音源导入", isPresented: $showImportMenu, titleVisibility: .visible) {
+            Button("选择音频文件") { showPicker = true }
+            Button("选择 JS 脚本文件") { showJSPicker = true }
+            Button("粘贴 JS 源码") { showJSPaste = true }
+            Button("取消", role: .cancel) {}
+        }
         .fileImporter(isPresented: $showPicker, allowedContentTypes: [.audio],
                       allowsMultipleSelection: true) { result in
             switch result {
