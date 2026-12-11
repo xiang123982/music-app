@@ -145,6 +145,7 @@ final class PlayerViewModel: ObservableObject {
         lyricLines = track.lyrics
         currentLyricIndex = 0
         guard let url = preferredURL(for: track) else { return }
+        engine.onFailure = { [weak self] in self?.engine.retry() }
         engine.play(url)
         isPlaying = true
         engine.setVolume(volume)
@@ -219,10 +220,10 @@ final class PlayerViewModel: ObservableObject {
     func loadCharts() async {
         isLoading = true
         defer { isLoading = false }
-        // 中文为主的混合热榜：华语 + 抖音 + 民谣 + 粤语
+        // 中文为主的混合热榜：多路关键词合并去重，提高覆盖面
         var mixed: [Track] = []
-        for q in ["mandopop", "抖音", "民谣", "cantonese"] {
-            if let list = try? await AudiusSource.byQuery(q, limit: 10) { mixed += list }
+        for q in ["mandopop", "抖音", "民谣", "cantonese", "华语", "古风", "翻唱", "伤感"] {
+            if let list = try? await AudiusSource.byQuery(q, limit: 12) { mixed += list }
         }
         var seen = Set<String>()
         charts = mixed.filter { seen.insert($0.id).inserted }
@@ -233,7 +234,8 @@ final class PlayerViewModel: ObservableObject {
     func loadPlaylists() async {
         let defs = [("抖音蹦迪神曲", "抖音"), ("热门DJ", "DJ"), ("爆火翻唱", "翻唱"),
                     ("粤语燃曲", "cantonese"), ("华语流行精选", "mandopop"),
-                    ("民谣小调", "民谣"), ("国风雅韵", "guzheng")]
+                    ("民谣小调", "民谣"), ("国风雅韵", "guzheng"),
+                    ("伤感情歌", "伤感"), ("古风新曲", "古风")]
         var result: [Playlist] = []
         for (name, q) in defs {
             if let list = try? await AudiusSource.byQuery(q, limit: 15), !list.isEmpty {
